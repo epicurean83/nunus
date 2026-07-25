@@ -1460,7 +1460,7 @@ function chosungIndex(){
   const map = new Map();
   for(const w of WORD_ALL){
     const n = [...w].length;
-    if(n < 2 || n > 4) continue;         // 2~4글자 (초성 하나짜리 방지)
+    if(n !== 2) continue;                // 두글자 낱말만 출제
     const p = chosungOf(w);
     if(!p) continue;
     let arr = map.get(p);
@@ -1483,8 +1483,8 @@ function newChosungProblem(){
     chosungPattern = pattern;
     chosungWord = shuffle(idx.map.get(pattern))[0];   // 힌트용 대표 낱말
   }else{
-    // 폴백: 3개 이상 패턴이 없으면 기존 방식(2~4글자 아무 낱말)
-    const pool = WORD_ALL.filter(w=>{ const n=[...w].length; return n>=2 && n<=4; });
+    // 폴백: 20개 이상 패턴이 없으면 두글자 아무 낱말
+    const pool = WORD_ALL.filter(w=>[...w].length === 2);
     chosungWord = shuffle(pool.length ? pool : WORD_ALL)[0];
     chosungPattern = chosungOf(chosungWord) || '';
   }
