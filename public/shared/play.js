@@ -1,6 +1,6 @@
 import { createCanvasUI } from './canvas-ui.js';
 
-export function createGame({ reset, update, draw, resizeField, title, hint, cancelInput = () => {} }) {
+export function createGame({ reset, update, draw, resizeField, title, hint, onStart = () => {}, cancelInput = () => {} }) {
   const root = document.querySelector('.game');
   const canvas = root.querySelector('canvas');
   const overlay = root.querySelector('.overlay');
@@ -89,6 +89,7 @@ export function createGame({ reset, update, draw, resizeField, title, hint, canc
 
   start.addEventListener('click', () => {
     if (state === 'playing') return;
+    onStart();
     if (preferFullscreen) enterFullscreen();
     if (state !== 'paused') reset();
     previous = undefined;
@@ -125,6 +126,7 @@ export function createGame({ reset, update, draw, resizeField, title, hint, canc
 
   return {
     get running() { return state === 'playing'; },
+    redraw: refresh,
     finish(headingText, messageText) {
       stop('finished', headingText, messageText, '다시 하기');
     },

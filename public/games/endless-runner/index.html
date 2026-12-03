@@ -17,6 +17,10 @@
       <button type="button" class="game-icon" data-fullscreen aria-label="전체화면" title="전체화면" hidden>⛶</button>
     </header>
     <div class="hud"><span>거리 <output aria-live="off" id="distance">0</output> m</span><span>코인 <output aria-live="off" id="coins">0</output></span></div>
+    <div class="runner-feedback">
+      <button type="button" class="game-icon" data-feedback="sound" aria-label="효과음" aria-pressed="true">♪</button>
+      <button type="button" class="game-icon" data-feedback="haptics" aria-label="진동" aria-pressed="true">≋</button>
+    </div>
     <div class="stage">
       <canvas tabindex="-1" width="960" height="540" aria-label="블록 캐릭터가 달리는 3D 게임 화면"></canvas>
       <div class="overlay">

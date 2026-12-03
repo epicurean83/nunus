@@ -124,3 +124,16 @@ button:disabled { opacity: .5; cursor: default; }
   .cards { grid-template-columns: 1fr; }
   .bar { min-height: 56px; }
 }
+
+.runner-feedback {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--top) + 54px);
+  left: var(--left);
+  right: var(--right);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.runner-feedback [data-feedback="haptics"] { margin-left: auto; }
