@@ -10,6 +10,13 @@
 | `/games/` | 웹 게임 갤러리 |
 | `/games/endless-runner/` | 3D 무한 달리기 |
 | `/games/castle-defense/` | 2D 내 성을 지켜라 |
+| `/games/egg-heist/` | 닭 알 훔치기 |
+
+닭 알 훔치기의 바구니는 현재 브라우저에 저장됩니다. 로컬 선물 링크를 시험하려면
+`firebase emulators:start --only auth,database --project demo-nunus`를 별도로 실행하고,
+보낸 사람과 받는 사람은 서로 다른 브라우저 프로필에서 같은 로컬 서버 주소를 엽니다.
+외부에서 선물을 주고받으려면 Firebase Hosting과 `nearby-58e2d` 프로젝트의
+Realtime Database 규칙을 배포해야 합니다.
 
 웹 게임을 추가하려면 `public/games/<게임-id>/`에 `index.html`, 게임 코드, 갤러리 이미지
 `cover.webp`를 두고 `public/games/catalog.js`에 같은 ID로 제목, 장르, 설명을 등록합니다.

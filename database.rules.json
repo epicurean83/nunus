@@ -3,6 +3,22 @@
     ".read": false,
     ".write": false,
 
+    "eggGifts": {
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && $id.matches(/^[0-9a-f]{32}$/) && !data.exists() && newData.child('sender').val() === auth.uid && !newData.child('recipient').exists()",
+        ".validate": "newData.hasChild('sender')",
+        "sender": {
+          ".validate": "newData.isString()"
+        },
+        "recipient": {
+          ".write": "auth != null && data.parent().child('sender').exists() && data.parent().child('sender').val() !== auth.uid && !data.exists() && newData.val() === auth.uid",
+          ".validate": "newData.isString()"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
     "nunus": {
       ".read": "auth != null",
 
