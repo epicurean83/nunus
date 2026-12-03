@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/shared/site.css">
+  <script type="module" src="/games/endless-runner/game.js"></script>
+  <title>무한 달리기 | 누누스</title>
+</head>
+<body class="game-page">
+  <main class="game" aria-labelledby="game-title">
+    <header class="game-bar">
+      <a href="/games/" class="game-icon" aria-label="웹 게임 갤러리" title="웹 게임 갤러리">←</a>
+      <h1 id="game-title">무한 달리기</h1>
+      <button type="button" class="game-icon" data-pause aria-label="일시정지" title="일시정지" disabled>Ⅱ</button>
+      <button type="button" class="game-icon" data-fullscreen aria-label="전체화면" title="전체화면" hidden>⛶</button>
+    </header>
+    <div class="hud"><span>거리 <output aria-live="off" id="distance">0</output> m</span><span>코인 <output aria-live="off" id="coins">0</output></span></div>
+    <div class="stage">
+      <canvas tabindex="-1" width="960" height="540" aria-label="블록 캐릭터가 달리는 3D 게임 화면"></canvas>
+      <div class="overlay">
+        <h2>무한 달리기</h2>
+        <p>좌우로 밀어 이동 · 위로 밀거나 탭해서 점프</p>
+        <button type="button" disabled>시작</button>
+      </div>
+    </div>
+    <div class="controls" inert aria-label="게임 조작">
+      <button type="button" data-action="left" aria-label="왼쪽">←</button><button type="button" data-action="right" aria-label="오른쪽">→</button><button type="button" data-action="jump" aria-label="점프">↑ 점프</button>
+    </div>
+  </main>
+</body>
+</html>

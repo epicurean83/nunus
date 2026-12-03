@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111824">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/shared/site.css">
+  <script type="module" src="/games/gallery.js"></script>
+  <title>웹 게임 갤러리 | 누누스</title>
+</head>
+<body>
+  <header class="bar"><a class="brand" href="/">누누스<span>.</span></a><a class="back" href="/">← 홈으로</a></header>
+  <main class="library">
+    <div class="intro">
+      <h1>웹 게임 갤러리</h1>
+      <p>플레이할 게임을 골라요.</p>
+    </div>
+    <div class="cards" id="games"></div>
+  </main>
+  <template id="game-card">
+    <a class="card">
+      <img class="cover" alt="" width="800" height="350">
+      <div class="card-body">
+        <div><span class="genre"></span><h2></h2><p></p></div><span aria-hidden="true">↗</span>
+      </div>
+    </a>
+  </template>
+</body>
+</html>

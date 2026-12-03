@@ -49,7 +49,7 @@
 
 import puppeteer from 'puppeteer';
 
-const URL_ = 'http://localhost:8777/';
+const URL_ = 'http://localhost:8777/word-game/';
 const PROJECT = 'nearby-58e2d';
 const REVEAL_MS = 3000, SWAP_VOTE_MS = 20000;
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/shared/site.css">
+  <script type="module" src="/games/castle-defense/game.js"></script>
+  <title>내 성을 지켜라 | 누누스</title>
+</head>
+<body class="game-page">
+  <main class="game" aria-labelledby="game-title">
+    <header class="game-bar">
+      <a href="/games/" class="game-icon" aria-label="웹 게임 갤러리" title="웹 게임 갤러리">←</a>
+      <h1 id="game-title">내 성을 지켜라</h1>
+      <button type="button" class="game-icon" data-pause aria-label="일시정지" title="일시정지" disabled>Ⅱ</button>
+      <button type="button" class="game-icon" data-fullscreen aria-label="전체화면" title="전체화면" hidden>⛶</button>
+    </header>
+    <div class="hud"><span>성 체력 <output aria-live="off" id="health">8</output> / 8</span><span>웨이브 <output aria-live="off" id="wave">1</output> / 4</span><span>막아낸 적 <output aria-live="off" id="score">0</output></span></div>
+    <div class="stage">
+      <canvas tabindex="-1" width="960" height="540" aria-label="왼쪽의 성으로 오른쪽에서 몬스터가 다가오는 게임 화면"></canvas>
+      <div class="overlay">
+        <h2>내 성을 지켜라</h2>
+        <p>탭해서 발사 · 누른 채 밀어서 조준하고 연사</p>
+        <button type="button" disabled>시작</button>
+      </div>
+    </div>
+    <div class="controls" inert aria-label="게임 조작">
+      <button type="button" data-action="up" aria-label="위로 조준">↑</button><button type="button" data-action="down" aria-label="아래로 조준">↓</button><button type="button" data-action="fire" aria-label="발사">발사</button>
+    </div>
+  </main>
+</body>
+</html>
