@@ -1,5 +1,11 @@
 export const games = [
   {
+    id: 'poop-maze',
+    title: '똥 미로 대탈출',
+    genre: '2D 미로',
+    description: '선우, 인우, 해담, 태이와 간장 병을 모아 구름 천국으로 탈출해요.',
+  },
+  {
     id: 'endless-runner',
     title: '무한 달리기',
     genre: '3D 러너',
