@@ -1,20 +1,20 @@
 import { updateBasket } from './basket.js';
-import { drawCoop, egg, round } from './scene.js';
+import { createWorld, drawWorld, eggSlots, findNest, jumpWorld, nestCount, round, speciesFound, stepWorld, takeEgg, turnCamera } from './world.js';
 
-const duration = 24;
-const maxCaught = 3;
-const cycle = [
-  { until: 1.2, away: false },
-  { until: 3.0, away: true },
-  { until: 4.4, away: false },
-  { until: 5.6, away: true },
-  { until: 7.3, away: false },
-  { until: 9.4, away: true },
-];
+const keyDirections = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
+};
+const movement = new Map();
+const stick = { id: undefined, x: 0, y: 0 };
+let stickBox;
 
 const root = document.querySelector('main');
 const canvas = root.querySelector('canvas');
 const ctx = canvas.getContext('2d');
+const stickArea = document.querySelector('#stick');
+const lookArea = document.querySelector('#look');
+let drag;
 const announcement = document.querySelector('#announcement');
 const buttons = Object.fromEntries([...document.querySelector('#controls').children].map(node => [node.id, node]));
 const fullscreenSupported = document.fullscreenEnabled && Boolean(root.requestFullscreen);
@@ -30,12 +30,8 @@ const giftMessages = {
 let mode = validGift(giftId) ? 'receive' : 'ready';
 let basket = { count: 0 };
 let basketLoaded = false;
-let elapsed = 0;
-let eggs = 0;
-let caught = 0;
-let reaction = 0;
-let cooldown = 0;
-let away = false;
+let world = createWorld();
+let nearbyStatus = '';
 let resultId;
 let saved = true;
 let busy = false;
@@ -50,16 +46,15 @@ let manualTime = false;
 let preferFullscreen = true;
 let wasFullscreen = false;
 let box;
-let landscape;
 let width;
 let height;
-let scene;
 let panel;
 const positions = new Map();
 
-const ink = '#35291f';
-const green = '#2e513d';
-const muted = '#6a5142';
+const ink = '#fff8e8';
+const muted = '#d7ded0';
+const glass = '#172820e0';
+const moss = '#b7dc84';
 
 function speak(text) {
   announcement.textContent = text;
@@ -109,19 +104,19 @@ function gameDescription() {
     case 'playing':
       return { title: '', detail: '', primary: ['알 가져오기', steal] };
     case 'paused':
-      return { title: '잠깐 쉬어가기', detail: '준비되면 이어서 알을 모아요.', primary: ['계속하기', start] };
+      return { title: '잠깐 쉬어가기', detail: '모은 알은 탐험을 마치면 바구니에 보관돼요.', primary: ['계속하기', start], secondary: ['탐험 마치기', finish] };
     case 'result':
       return {
-        title: eggs ? `알 ${eggs}개 획득!` : '빈 바구니로 돌아왔어요',
-        detail: message || (caught === maxCaught ? '닭에게 세 번 들켰어요.' : '시간이 다 됐어요.'),
+        title: world.collected.size ? `알 ${world.collected.size}개 획득!` : '탐험을 마쳤어요',
+        detail: message || '둥지를 찾아 다시 탐험해 보세요.',
         primary: saved ? ['다시 하기', start] : ['보관 다시 시도', saveResult],
-        secondary: saved && eggs > 0 ? ['바구니 열기', openBasket] : undefined,
+        secondary: saved && world.collected.size > 0 ? ['바구니 열기', openBasket] : undefined,
       };
     case 'basket':
       return {
         title: basketLoaded ? `보관한 알 ${basket.count}개` : '내 알 바구니',
         detail: message || (basket.pending ? '만들다 만 선물 링크가 있어요.' :
-          basket.count ? '알 한 개를 친구에게 선물할 수 있어요.' : '닭장에서 알을 가져와 바구니를 채워요.'),
+          basket.count ? '알 한 개를 친구에게 선물할 수 있어요.' : '월드를 탐험하며 바구니를 채워요.'),
         primary: basket.pending ? ['링크 만들기 다시 시도', createGift] :
           basket.count ? ['알 1개 선물하기', createGift] : ['게임 시작', start],
         secondary: basket.count || basket.pending ? ['게임 시작', start] : undefined,
@@ -137,7 +132,7 @@ function gameDescription() {
     default:
       return {
         title: '닭 알 훔치기',
-        detail: message || '닭이 뒤돌면 버튼을 탭! 24초 안에 알을 가져와요. 세 번 들키면 끝이에요.',
+        detail: message || '왼쪽 조이스틱으로 이동하고 오른쪽 화면을 밀어 둘러보세요. 둥지가 비면 알을 가져와요.',
         primary: ['게임 시작', start],
       };
   }
@@ -159,31 +154,41 @@ function layout() {
   }
   if (mode === 'playing') place('pause', 'Ⅱ', right - 44, y, 44, 44);
   else if (!['paused', 'basket', 'receive'].includes(mode) && !busy && saved) place('basket', '바구니', right - 62, y, 62, 44);
-  const top = y + 54;
-  const gap = 12;
-  const panelWidth = landscape ? Math.min(380, w * .43) : w;
+  const playing = mode === 'playing';
   const { primary, secondary, share } = description;
-  const panelHeight = mode === 'playing' ? 143 : 178 + (share ? 52 : 0);
-  panel = landscape
-    ? { x: x + w - panelWidth, y: Math.max(top, (bottom + top - panelHeight) / 2), w: panelWidth, h: panelHeight }
-    : { x, y: bottom - panelHeight, w: panelWidth, h: panelHeight };
-  scene = landscape
-    ? { x, y: top, w: w - panelWidth - gap, h: bottom - top }
-    : { x, y: top, w, h: panel.y - top - gap };
-  const left = panel.x + 12;
-  const inner = panel.w - 24;
-  const rowY = panel.y + (mode === 'playing' ? 88 : 118);
-  const secondaryWidth = secondary ? (mode === 'result' ? 100 : 90) : 0;
+  lookArea.hidden = !playing;
+  stickArea.hidden = !playing;
   primaryAction = primary[1];
-  const primaryWidth = secondary ? inner - secondaryWidth - 8 : inner;
-  place('primary', busy ? '잠시만요…' : primary[0], left, rowY, primaryWidth, 46, 'primary', busy);
-  if (secondary) {
-    secondaryAction = secondary[1];
-    place('secondary', secondary[0], left + inner - secondaryWidth, rowY, secondaryWidth, 46, 'plain', busy);
-  }
-  if (share) {
-    shareAction = share[1];
-    place('share', share[0], left, rowY + 52, inner, 44, 'plain', busy);
+  if (playing) {
+    const size = Math.max(100, Math.min(126, Math.round(Math.min(width, height) * .33)));
+    stickBox = { x, y: bottom - size, size };
+    Object.assign(stickArea.style, {
+      left: x + 'px', top: stickBox.y + 'px', width: size + 'px', height: size + 'px',
+    });
+    place('jump', '↑ 점프', x + w - 76, bottom - 48, 76, 48);
+    place('primary', primary[0], x + w - 112, bottom - 110, 112, 52, 'interact');
+  } else {
+    const panelWidth = Math.min(400, w);
+    const panelHeight = 184 + (share ? 52 : 0);
+    panel = {
+      x: x + (w - panelWidth) / 2,
+      y: Math.max(y + 54, bottom - panelHeight - (height >= 460 ? 16 : 0)),
+      w: panelWidth, h: panelHeight,
+    };
+    const left = panel.x + 14;
+    const inner = panel.w - 28;
+    const rowY = panel.y + 122;
+    const secondaryWidth = secondary ? 106 : 0;
+    const primaryWidth = secondary ? inner - secondaryWidth - 8 : inner;
+    place('primary', busy ? '잠시만요…' : primary[0], left, rowY, primaryWidth, 46, 'primary', busy);
+    if (secondary) {
+      secondaryAction = secondary[1];
+      place('secondary', secondary[0], left + inner - secondaryWidth, rowY, secondaryWidth, 46, 'plain', busy);
+    }
+    if (share) {
+      shareAction = share[1];
+      place('share', share[0], left, rowY + 52, inner, 44, 'plain', busy);
+    }
   }
   for (const button of Object.values(buttons)) {
     if (!positions.has(button)) button.hidden = true;
@@ -203,56 +208,108 @@ function resize() {
   const right = parseFloat(safe.paddingRight) + 12;
   const y = parseFloat(safe.paddingTop) + 8;
   const bottom = height - parseFloat(safe.paddingBottom) - 10;
-  const w = Math.min(1060, width - left - right);
-  const x = left + (width - left - right - w) / 2;
-  box = { x, y, w, bottom };
-  landscape = w >= 570 && height < 650;
+  box = { x: left, y, w: width - left - right, bottom };
   layout();
+}
+
+function drawStick() {
+  const { x, y, size } = stickBox;
+  const cx = x + size / 2;
+  const cy = y + size / 2;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * .45, 0, Math.PI * 2);
+  ctx.fillStyle = '#1728207a';
+  ctx.fill();
+  ctx.strokeStyle = '#f1f7db8c';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx + stick.x * size * .28, cy + stick.y * size * .28, size * .17, 0, Math.PI * 2);
+  ctx.fillStyle = stick.id === undefined ? '#f1f7dbb5' : '#f1f7db';
+  ctx.fill();
+}
+
+function drawHud(nearest) {
+  const { x, y, w, bottom } = box;
+  const near = nearest?.inReach;
+  const open = nearest?.targeted && nearest.away;
+  const status = world.time < world.noticeUntil ? world.notice :
+    !near ? nearest.name + ' 둥지 · ' + Math.ceil(nearest.distance) + '칸' :
+    !nearest.targeted ? '둥지 쪽으로 시야를 돌리세요.' :
+    open ? nearest.name + ' 둥지가 비었어요!' : nearest.name + ' 둥지에 부모가 있어요.';
+  round(ctx, x + 52, y, 82, 44, 11, glass);
+  text(`알 ${world.collected.size} / ${nestCount}`, x + 93, y + 22, 15, ink, 'center', 800);
+
+  ctx.font = '700 13px system-ui, sans-serif';
+  const hintWidth = Math.min(w, ctx.measureText(status).width + 47);
+  const hintX = x + (w - hintWidth) / 2;
+  const hintY = y + 54;
+  round(ctx, hintX, hintY, hintWidth, 34, 9, open ? '#dceacb' : glass);
+  ctx.save();
+  ctx.translate(hintX + 16, hintY + 17);
+  ctx.rotate((nearest?.angle ?? 0) - Math.PI / 2);
+  ctx.beginPath();
+  ctx.moveTo(7, 0);
+  ctx.lineTo(-4, -5);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-4, 5);
+  ctx.closePath();
+  ctx.fillStyle = open ? '#294c32' : moss;
+  ctx.fill();
+  ctx.restore();
+  text(status, hintX + 30, hintY + 17, 13, open ? '#203a2c' : ink);
+
+  const freeWidth = w - stickBox.size - 76;
+  const slotSize = Math.min(34, Math.floor((freeWidth - 22) / 3));
+  if (slotSize >= 27) {
+    const slotX = x + stickBox.size + (freeWidth - 3 * slotSize - 8) / 2;
+    eggSlots(world).forEach(({ color, count }, i) => {
+      const sx = slotX + i * (slotSize + 4);
+      const sy = bottom - slotSize;
+      round(ctx, sx, sy, slotSize, slotSize, 7, count ? '#243f2bea' : '#172820b5');
+      round(ctx, sx + 6, sy + 7, 9, 13, 3, count ? color : '#a5ad9a');
+      text(String(count), sx + slotSize - 5, sy + slotSize - 8, 11, ink, 'right', 850);
+    });
+  }
+  drawStick();
 }
 
 function paint() {
   if (!description || !width || !height) return;
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-  ctx.fillStyle = '#f8ebd3';
-  ctx.fillRect(0, 0, width, height);
-  drawCoop(ctx, scene, { away: mode === 'ready' || mode === 'receive' || away, time: elapsed, eggs, reaction });
+  drawWorld(ctx, { x: 0, y: 0, w: width, h: height }, world);
 
-  const smallTitle = mode === 'ready' ? '누누스' : '닭 알 훔치기';
-  text(smallTitle, box.x + 54, box.y + 22, 15, green, 'left', 850);
-
-  round(ctx, panel.x, panel.y, panel.w, panel.h, 20, '#fff7e8');
-  const x = panel.x + 14;
-  const y = panel.y;
-  const label = mode === 'playing' ? (away ? '지금! 닭이 등을 돌렸어요' : '조심! 닭이 지켜보고 있어요') : description.title;
+  const nearest = mode === 'playing' ? findNest(world) : null;
   if (mode === 'playing') {
-    round(ctx, x, y + 10, panel.w - 28, 5, 2, '#e6d8c1');
-    const remaining = Math.max(0, 1 - elapsed / duration);
-    if (remaining > 0) round(ctx, x, y + 10, (panel.w - 28) * remaining, 5, 2, '#7b9869');
-    egg(ctx, x + 8, y + 34, 9);
-    text(`알 ${eggs}개`, x + 23, y + 34, 15, ink);
-    text(`들킴 ${caught}/${maxCaught}`, panel.x + panel.w / 2, y + 34, 14, muted, 'center');
-    text(`${Math.ceil(duration - elapsed)}초`, panel.x + panel.w - 14, y + 34, 15, ink, 'right');
-    round(ctx, x, y + 52, panel.w - 28, 28, 8, away ? '#dcebcf' : '#fae3d3');
-    text(label, x + 10, y + 66, 14, away ? green : '#873c28');
+    drawHud(nearest);
   } else {
-    text(label, x, y + 34, panel.w < 330 ? 25 : 29, ink, 'left', 850);
-    wrap(description.detail, panel.w - 28, 14).forEach((line, i) => {
-      text(line, x, y + 69 + 19 * i, 14, muted, 'left', 600);
+    ctx.fillStyle = '#10221850';
+    ctx.fillRect(0, 0, width, height);
+    round(ctx, panel.x, panel.y, panel.w, panel.h, 19, '#1c3026f5');
+    const x = panel.x + 15;
+    text(description.title, x, panel.y + 34, panel.w < 330 ? 25 : 29, ink, 'left', 850);
+    wrap(description.detail, panel.w - 30, 14).forEach((line, i) => {
+      text(line, x, panel.y + 69 + 19 * i, 14, muted, 'left', 600);
     });
   }
   for (const [button, bounds] of positions) {
     const { x, y, w, h, style } = bounds;
     const active = button.matches(':active');
-    const primary = style === 'primary';
-    const color = primary ? (button.disabled || (mode === 'playing' && cooldown > 0) ? '#636d51' : active ? '#1f3b2b' : green) :
-      active ? '#e2cdb1' : '#efdfc5';
-    round(ctx, x, y, w, h, 12, color);
+    const highlighted = style === 'primary' || (style === 'interact' && nearest?.targeted && nearest.away);
+    const color = button.disabled ? '#73826a' :
+      highlighted ? (active ? '#d8efa9' : moss) : active ? '#3b5945' : glass;
+    round(ctx, x, y, w, h, 11, color);
     const size = ['gallery', 'fullscreen', 'pause'].includes(button.id) ? 20 : 14;
-    text(button.textContent, x + w / 2, y + h / 2, size, primary ? '#fff8ea' : ink, 'center');
+    text(button.textContent, x + w / 2, y + h / 2, size, highlighted ? '#193222' : ink, 'center');
   }
 }
 
 function switchTo(next, status = '') {
+  if (next !== 'playing') {
+    drag = undefined;
+    clearStick();
+    movement.clear();
+  }
   mode = next;
   message = status;
   layout();
@@ -266,12 +323,10 @@ function requestFullscreen() {
 function start() {
   if (busy || !saved) return;
   if (preferFullscreen) requestFullscreen();
-  if (mode !== 'paused') {
-    elapsed = eggs = caught = cooldown = reaction = 0;
-    away = false;
-  }
+  if (mode !== 'paused') world = createWorld();
+  nearbyStatus = '';
   switchTo('playing', '');
-  speak(away ? '닭이 등을 돌렸어요.' : '닭이 지켜보고 있어요.');
+  speak('조이스틱이나 방향키로 이동하세요. 화면 드래그 또는 Q, R로 시야를 돌릴 수 있어요.');
   root.focus({ preventScroll: true });
   lastFrame = undefined;
   if (!manualTime) frame = requestAnimationFrame(tick);
@@ -286,7 +341,7 @@ function pause() {
 
 function finish() {
   cancelAnimationFrame(frame);
-  resultId = eggs ? randomId() : undefined;
+  resultId = world.collected.size ? randomId() : undefined;
   saved = !resultId;
   switchTo('result');
   if (!saved) void saveResult();
@@ -342,9 +397,9 @@ async function submit(operation, fallback) {
 
 function saveResult() {
   return submit(async () => {
-    await storeReceipt(resultId, eggs);
+    await storeReceipt(resultId, world.collected.size);
     saved = true;
-    message = '가져온 알을 바구니에 보관했어요.';
+    message = speciesFound(world).join(' · ') + ' 알을 바구니에 보관했어요.';
   }, '알을 저장할 수 없어요. 다시 시도해 주세요.');
 }
 
@@ -425,31 +480,22 @@ function openGiftFromUrl() {
 }
 
 function steal() {
-  if (mode !== 'playing' || cooldown > 0) return;
-  cooldown = .58;
-  reaction = away ? 1 : -1;
-  if (away) {
-    eggs++;
-    speak(`알을 가져왔어요. 총 ${eggs}개.`);
-  } else {
-    caught++;
-    speak(`들켰어요. ${caught}/${maxCaught}번.`);
-    if (caught === maxCaught) finish();
-  }
+  if (mode !== 'playing') return;
+  speak(takeEgg(world));
+  if (world.collected.size === nestCount) finish();
   paint();
 }
 
 function update(dt) {
-  elapsed = Math.min(duration, elapsed + dt);
-  cooldown = Math.max(0, cooldown - dt);
-  reaction = Math.sign(reaction) * Math.max(0, Math.abs(reaction) - dt * 2);
-  const cycleTime = elapsed % cycle.at(-1).until;
-  const nextAway = cycle.find(phase => cycleTime < phase.until).away;
-  if (nextAway !== away) {
-    away = nextAway;
-    speak(away ? '닭이 등을 돌렸어요.' : '닭이 지켜보고 있어요.');
-  }
-  if (elapsed >= duration) finish();
+  const keys = new Set(movement.values());
+  const ahead = Number(keys.has('up')) - Number(keys.has('down')) - stick.y;
+  const across = Number(keys.has('right')) - Number(keys.has('left')) + stick.x;
+  stepWorld(world, dt, ahead, across);
+  const nest = findNest(world);
+  const status = nest?.targeted ?
+    nest.name + (nest.away ? ' 둥지가 비었어요!' : ' 둥지를 지키고 있어요.') : '';
+  if (status && status !== nearbyStatus) speak(status);
+  nearbyStatus = status;
 }
 
 function tick(now) {
@@ -488,24 +534,103 @@ document.addEventListener('fullscreenchange', () => {
   buttons.fullscreen.setAttribute('aria-label', active ? '전체화면 나가기' : '전체화면');
   resize();
 });
+lookArea.addEventListener('pointerdown', event => {
+  if (mode !== 'playing' || drag || event.button !== 0) return;
+  lookArea.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+lookArea.addEventListener('pointermove', event => {
+  if (mode !== 'playing' || drag?.id !== event.pointerId) return;
+  turnCamera(world, (event.clientX - drag.x) * .012, (event.clientY - drag.y) * .009);
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  paint();
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  lookArea.addEventListener(type, event => {
+    if (drag?.id === event.pointerId) drag = undefined;
+  });
+}
+
+function readStick(event) {
+  const rect = stickArea.getBoundingClientRect();
+  const dx = (event.clientX - rect.left - rect.width / 2) / (rect.width * .30);
+  const dy = (event.clientY - rect.top - rect.height / 2) / (rect.height * .30);
+  const length = Math.hypot(dx, dy);
+  const strength = Math.max(0, Math.min(1, (length - .13) / .87));
+  stick.x = length ? (dx / length) * strength : 0;
+  stick.y = length ? (dy / length) * strength : 0;
+  paint();
+}
+
+function clearStick() {
+  if (stick.id !== undefined && stickArea.hasPointerCapture(stick.id)) {
+    stickArea.releasePointerCapture(stick.id);
+  }
+  stick.id = undefined;
+  stick.x = stick.y = 0;
+}
+
+stickArea.addEventListener('pointerdown', event => {
+  if (mode !== 'playing' || stick.id !== undefined || event.button !== 0) return;
+  stick.id = event.pointerId;
+  stickArea.setPointerCapture(stick.id);
+  readStick(event);
+});
+stickArea.addEventListener('pointermove', event => {
+  if (event.pointerId === stick.id) readStick(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  stickArea.addEventListener(type, event => {
+    if (event.pointerId !== stick.id) return;
+    clearStick();
+    paint();
+  });
+}
+
+function jump() {
+  if (mode === 'playing') jumpWorld(world);
+}
+
+buttons.jump.addEventListener('click', jump);
+window.addEventListener('blur', pause);
+const lookKeys = { KeyQ: [-.15, 0], KeyR: [.15, 0], KeyT: [0, -.08], KeyV: [0, .08] };
 document.addEventListener('keydown', event => {
-  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  const look = lookKeys[event.code];
+  if (mode === 'playing' && look) {
+    event.preventDefault();
+    turnCamera(world, ...look);
+    paint();
+    return;
+  }
+  const direction = keyDirections[event.code];
+  if (mode === 'playing' && direction) {
+    event.preventDefault();
+    movement.set(event.code, direction);
+  }
+  if (event.repeat) return;
   if (event.code === 'KeyF') toggleFullscreen();
   if (event.code === 'Escape') pause();
-  if (event.code === 'Space' && mode === 'playing' && !event.target.closest('a, button')) {
+  if (mode !== 'playing') return;
+  if (event.code === 'KeyE') steal();
+  if (event.code === 'Space' && !event.target.closest('a, button')) {
     event.preventDefault();
-    steal();
+    jump();
   }
 });
+document.addEventListener('keyup', event => movement.delete(event.code));
 
 window.render_game_to_text = () => JSON.stringify({
-  mode, remaining: +(duration - elapsed).toFixed(2), eggs, caught, away, cooldown: +cooldown.toFixed(2),
+  mode, time: +world.time.toFixed(2), player: world.player, camera: world.look, joystick: { x: stick.x, y: stick.y }, eggs: world.collected.size,
+  species: speciesFound(world), caught: world.caught, nearestNest: findNest(world),
+  notice: world.time < world.noticeUntil ? world.notice : '',
   storedEggs: basket.count, hasPendingGift: Boolean(basket.pending), busy, message,
 });
 window.advanceTime = ms => {
   manualTime = true;
   cancelAnimationFrame(frame);
-  let seconds = Math.max(0, Math.min(ms / 1000, duration));
+  let seconds = Math.max(0, Math.min(ms / 1000, 60));
   while (mode === 'playing' && seconds > 0) {
     const step = Math.min(seconds, .02);
     update(step);
