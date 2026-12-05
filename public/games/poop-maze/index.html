@@ -10,7 +10,7 @@
 </head>
 <body>
   <main aria-label="똥 미로 대탈출">
-    <canvas aria-label="간장 병을 찾아 구름 문까지 가는 똥 미로"></canvas>
+    <canvas tabindex="-1" aria-label="3인칭 블록 미로. W A S D로 이동, 마우스나 좌우 방향키로 둘러보기, 스페이스로 점프, Shift로 기어가기"></canvas>
     <div class="actions">
       <a id="back" href="/games/" aria-label="갤러리로 돌아가기">←</a>
       <button id="pause" hidden aria-label="일시정지">Ⅱ</button>
@@ -19,10 +19,9 @@
       <button class="hero" aria-pressed="false">해담</button>
       <button class="hero" aria-pressed="false">태이</button>
       <button id="start">시작</button>
-      <button data-direction="up" aria-label="위로 이동" hidden>↑</button>
-      <button data-direction="left" aria-label="왼쪽으로 이동" hidden>←</button>
-      <button data-direction="down" aria-label="아래로 이동" hidden>↓</button>
-      <button data-direction="right" aria-label="오른쪽으로 이동" hidden>→</button>
+      <div id="joystick" role="img" aria-label="이동 조이스틱. 키보드에서는 W A S D로 이동" hidden></div>
+      <button id="jump" hidden>점프</button>
+      <button id="crouch" aria-pressed="false" hidden>기어가기</button>
     </div>
     <p role="status" class="status"></p>
   </main>
